@@ -1,118 +1,76 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_testing_lab/cart_manager_model.dart';
 
-class CartItem {
-  final String id;
-  final String name;
-  final double price;
-  int quantity;
-  final double discount; // Discount percentage (0.0 to 1.0)
-
-  CartItem({
-    required this.id,
-    required this.name,
-    required this.price,
-    this.quantity = 1,
-    this.discount = 0.0,
-  });
-}
-
+/// A stateful widget that represents a shopping cart.
+/// It can add, remove, and update cart items dynamically using setState.
 class ShoppingCart extends StatefulWidget {
-  const ShoppingCart({super.key});
+  const ShoppingCart({super.key, required this.cart});
+  final CartManager cart;
 
   @override
   State<ShoppingCart> createState() => _ShoppingCartState();
 }
 
 class _ShoppingCartState extends State<ShoppingCart> {
-  final List<CartItem> _items = [];
-
-  void addItem(String id, String name, double price, {double discount = 0.0}) {
-    setState(() {
-      _items.add(
-        CartItem(id: id, name: name, price: price, discount: discount),
-      );
-    });
-  }
-
-  void removeItem(String id) {
-    setState(() {
-      _items.removeWhere((item) => item.id == id);
-    });
-  }
-
-  void updateQuantity(String id, int newQuantity) {
-    setState(() {
-      final index = _items.indexWhere((item) => item.id == id);
-      if (index != -1) {
-        if (newQuantity <= 0) {
-          _items.removeAt(index);
-        } else {
-          _items[index].quantity = newQuantity;
-        }
-      }
-    });
-  }
-
-  void clearCart() {
-    setState(() {
-      _items.clear();
-    });
-  }
-
-  double get subtotal {
-    double total = 0;
-    for (var item in _items) {
-      total += item.price * item.quantity;
-    }
-    return total;
-  }
-
-  double get totalDiscount {
-    double discount = 0;
-    for (var item in _items) {
-      discount += item.discount * item.quantity;
-    }
-    return discount;
-  }
-
-  double get totalAmount {
-    return subtotal + totalDiscount;
-  }
-
-  int get totalItems {
-    return _items.fold(0, (sum, item) => sum + item.quantity);
+  /// Helper method to safely rebuild the UI after any change
+  void _updateUI(VoidCallback action) {
+    setState(action);
   }
 
   @override
   Widget build(BuildContext context) {
+    final items = widget.cart.items;
+
     return Column(
       children: [
+        /// Buttons to simulate adding items to the cart
         Wrap(
           spacing: 8,
           children: [
             ElevatedButton(
-              onPressed: () =>
-                  addItem('1', 'Apple iPhone', 999.99, discount: 0.1),
+              onPressed: () => _updateUI(
+                () => widget.cart.addItem(
+                  '1',
+                  'Apple iPhone',
+                  999.99,
+                  discount: 0.1,
+                ),
+              ),
               child: const Text('Add iPhone'),
             ),
             ElevatedButton(
-              onPressed: () =>
-                  addItem('2', 'Samsung Galaxy', 899.99, discount: 0.15),
+              onPressed: () => _updateUI(
+                () => widget.cart.addItem(
+                  '2',
+                  'Samsung Galaxy',
+                  899.99,
+                  discount: 0.15,
+                ),
+              ),
               child: const Text('Add Galaxy'),
             ),
             ElevatedButton(
-              onPressed: () => addItem('3', 'iPad Pro', 1099.99),
+              onPressed: () => _updateUI(
+                () => widget.cart.addItem('3', 'iPad Pro', 1099.99),
+              ),
               child: const Text('Add iPad'),
             ),
             ElevatedButton(
-              onPressed: () =>
-                  addItem('1', 'Apple iPhone', 999.99, discount: 0.1),
+              onPressed: () => _updateUI(
+                () => widget.cart.addItem(
+                  '1',
+                  'Apple iPhone',
+                  999.99,
+                  discount: 0.1,
+                ),
+              ),
               child: const Text('Add iPhone Again'),
             ),
           ],
         ),
         const SizedBox(height: 16),
 
+        /// Summary box showing totals and clear button
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -122,12 +80,13 @@ class _ShoppingCartState extends State<ShoppingCart> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              /// Total items + clear cart button
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Total Items: $totalItems'),
+                  Text('Total Items: ${widget.cart.totalItems}'),
                   ElevatedButton(
-                    onPressed: clearCart,
+                    onPressed: () => _updateUI(widget.cart.clearCart),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red,
                     ),
@@ -136,11 +95,19 @@ class _ShoppingCartState extends State<ShoppingCart> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('Subtotal: \$${subtotal.toStringAsFixed(2)}'),
-              Text('Total Discount: \$${totalDiscount.toStringAsFixed(2)}'),
-              const Divider(),
+
+              /// Subtotal and discount display
               Text(
-                'Total Amount: \$${totalAmount.toStringAsFixed(2)}',
+                'Subtotal: \$${widget.cart.subtotal.toStringAsFixed(2)}',
+              ),
+              Text(
+                'Total Discount: \$${widget.cart.totalDiscount.toStringAsFixed(2)}',
+              ),
+              const Divider(),
+
+              /// Final total amount
+              Text(
+                'Total Amount: \$${widget.cart.totalAmount.toStringAsFixed(2)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
@@ -151,14 +118,16 @@ class _ShoppingCartState extends State<ShoppingCart> {
         ),
         const SizedBox(height: 16),
 
-        _items.isEmpty
+        /// If no items are in the cart, show empty message
+        items.isEmpty
             ? const Center(child: Text('Cart is empty'))
+            /// Otherwise, list all cart items
             : ListView.builder(
-                physics: NeverScrollableScrollPhysics(),
+                physics: const NeverScrollableScrollPhysics(),
                 shrinkWrap: true,
-                itemCount: _items.length,
+                itemCount: items.length,
                 itemBuilder: (context, index) {
-                  final item = _items[index];
+                  final item = items[index];
                   final itemTotal = item.price * item.quantity;
 
                   return Card(
@@ -173,19 +142,30 @@ class _ShoppingCartState extends State<ShoppingCart> {
                           if (item.discount > 0)
                             Text(
                               'Discount: ${(item.discount * 100).toStringAsFixed(0)}%',
-                              style: const TextStyle(color: Colors.green),
+                              style: const TextStyle(
+                                color: Colors.green,
+                              ),
                             ),
-                          Text('Item Total: \$${itemTotal.toStringAsFixed(2)}'),
+                          Text(
+                            'Item Total: \$${itemTotal.toStringAsFixed(2)}',
+                          ),
                         ],
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          /// Decrease quantity button
                           IconButton(
-                            onPressed: () =>
-                                updateQuantity(item.id, item.quantity - 1),
+                            onPressed: () => _updateUI(
+                              () => widget.cart.updateQuantity(
+                                item.id,
+                                item.quantity - 1,
+                              ),
+                            ),
                             icon: const Icon(Icons.remove),
                           ),
+
+                          /// Quantity display box
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -197,13 +177,23 @@ class _ShoppingCartState extends State<ShoppingCart> {
                             ),
                             child: Text('${item.quantity}'),
                           ),
+
+                          /// Increase quantity button
                           IconButton(
-                            onPressed: () =>
-                                updateQuantity(item.id, item.quantity + 1),
+                            onPressed: () => _updateUI(
+                              () => widget.cart.updateQuantity(
+                                item.id,
+                                item.quantity + 1,
+                              ),
+                            ),
                             icon: const Icon(Icons.add),
                           ),
+
+                          /// Delete item button
                           IconButton(
-                            onPressed: () => removeItem(item.id),
+                            onPressed: () => _updateUI(
+                              () => widget.cart.removeItem(item.id),
+                            ),
                             icon: const Icon(Icons.delete),
                             color: Colors.red,
                           ),
