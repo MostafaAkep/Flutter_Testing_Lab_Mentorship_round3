@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_testing_lab/utils/temperature_converter.dart';
 
 class WeatherDisplay extends StatefulWidget {
   const WeatherDisplay({super.key});
@@ -14,55 +15,110 @@ class _WeatherDisplayState extends State<WeatherDisplay> {
   bool _useFahrenheit = false;
   String _selectedCity = 'New York';
 
-  final List<String> _cities = ['New York', 'London', 'Tokyo', 'Invalid City'];
+  final List<String> _cities = [
+    'New York',
+    'London',
+    'Tokyo',
+    'Invalid City',
+  ];
 
-  double celsiusToFahrenheit(double celsius) {
-    return celsius * 9 / 5;
-  }
-
-  double fahrenheitToCelsius(double fahrenheit) {
-    return fahrenheit - 32 * 5 / 9;
-  }
-
-  // Simulate API call that sometimes returns null or malformed data
-  Future<Map<String, dynamic>?> _fetchWeatherData(String city) async {
+  /// Simulate an API call that might fail or return invalid data
+  Future<Map<String, dynamic>> _fetchWeatherData(String city) async {
     await Future.delayed(const Duration(seconds: 2));
 
     if (city == 'Invalid City') {
-      return null;
+      // simulate a network/server failure
+      throw Exception('Failed to load weather data for $city');
     }
 
-    
-    if (DateTime.now().millisecond % 4 == 0) {
-      return {'city': city, 'temperature': 22.5}; 
+    // Simulate different weather data for valid cities
+    switch (city) {
+      case 'London':
+        return {
+          'city': city,
+          'temperature': 15.0,
+          'description': 'Rainy',
+          'humidity': 85,
+          'windSpeed': 8.5,
+          'icon': '🌧️',
+        };
+      case 'Tokyo':
+        return {
+          'city': city,
+          'temperature': 25.0,
+          'description': 'Cloudy',
+          'humidity': 70,
+          'windSpeed': 5.2,
+          'icon': '☁️',
+        };
+      case 'New York':
+      default:
+        return {
+          'city': city,
+          'temperature': 22.5,
+          'description': 'Sunny',
+          'humidity': 65,
+          'windSpeed': 12.3,
+          'icon': '☀️',
+        };
     }
-
-    return {
-      'city': city,
-      'temperature': city == 'London' ? 15.0 : (city == 'Tokyo' ? 25.0 : 22.5),
-      'description': city == 'London'
-          ? 'Rainy'
-          : (city == 'Tokyo' ? 'Cloudy' : 'Sunny'),
-      'humidity': city == 'London' ? 85 : (city == 'Tokyo' ? 70 : 65),
-      'windSpeed': city == 'London' ? 8.5 : (city == 'Tokyo' ? 5.2 : 12.3),
-      'icon': city == 'London' ? '🌧️' : (city == 'Tokyo' ? '☁️' : '☀️'),
-    };
   }
 
+  /// Main weather loading logic with error handling
   Future<void> _loadWeather() async {
-    if (mounted) {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
-    }
+    if (!mounted) return;
 
-    
-    final data = await _fetchWeatherData(_selectedCity);
     setState(() {
-      _weatherData = WeatherData.fromJson(data); 
-      _isLoading = false;
+      _isLoading = true;
+      _error = null;
     });
+
+    try {
+      final data = await _fetchWeatherData(_selectedCity);
+
+      // Validate JSON structure
+      if (!data.containsKey('city') ||
+          !data.containsKey('temperature') ||
+          !data.containsKey('description')) {
+        throw const FormatException(
+          'Missing required weather fields',
+        );
+      }
+
+      // Parse into WeatherData model safely
+      final weather = WeatherData.fromJson(data);
+
+      if (!mounted) return;
+      setState(() {
+        _weatherData = weather;
+        _isLoading = false;
+      });
+    } on FormatException catch (e) {
+      _handleError('Data format error: ${e.message}');
+    } on Exception catch (e) {
+      _handleError('Error: ${e.toString()}');
+    } catch (e) {
+      _handleError('Unexpected error: $e');
+    }
+  }
+
+  /// A helper function to centralize error state handling and snackbar message
+  void _handleError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _error = message;
+      _isLoading = false;
+      _weatherData = null;
+    });
+
+    // Show a temporary snackbar for user feedback
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade400,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -88,7 +144,10 @@ class _WeatherDisplayState extends State<WeatherDisplay> {
                   value: _selectedCity,
                   isExpanded: true,
                   items: _cities.map((city) {
-                    return DropdownMenuItem(value: city, child: Text(city));
+                    return DropdownMenuItem(
+                      value: city,
+                      child: Text(city),
+                    );
                   }).toList(),
                   onChanged: (value) {
                     if (value != null) {
@@ -127,100 +186,134 @@ class _WeatherDisplayState extends State<WeatherDisplay> {
           ),
           const SizedBox(height: 16),
 
-          if (_isLoading && _error == null)
+          if (_isLoading)
             const Center(child: CircularProgressIndicator())
-          
-          else if (_weatherData != null)
-            Card(
-              elevation: 4,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          _weatherData!.icon,
-                          style: const TextStyle(fontSize: 48),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _weatherData!.city,
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                _weatherData!.description,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+          else if (_error != null)
+            Column(
+              children: [
+                Center(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: Colors.red,
+                      fontSize: 16,
                     ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: Text(
-                        _useFahrenheit
-                            ? '${celsiusToFahrenheit(_weatherData!.temperatureCelsius).toStringAsFixed(1)}°F'
-                            : '${_weatherData!.temperatureCelsius.toStringAsFixed(1)}°C',
-                        style: const TextStyle(
-                          fontSize: 48,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _buildWeatherDetail(
-                          'Humidity',
-                          '${_weatherData!.humidity}%',
-                          Icons.water_drop,
-                        ),
-                        _buildWeatherDetail(
-                          'Wind Speed',
-                          '${_weatherData!.windSpeed} km/h',
-                          Icons.air,
-                        ),
-                      ],
-                    ),
-                  ],
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: _loadWeather,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Try Again'),
+                ),
+              ],
             )
-          
+          else if (_weatherData != null)
+            _buildWeatherCard(_weatherData!),
         ],
       ),
     );
   }
 
-  Widget _buildWeatherDetail(String label, String value, IconData icon) {
+  Widget _buildWeatherCard(WeatherData weather) {
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  weather.icon,
+                  style: const TextStyle(fontSize: 48),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        weather.city,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        weather.description,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text(
+                _useFahrenheit
+                    ? '${TemperatureConverter.celsiusToFahrenheit(weather.temperatureCelsius).toStringAsFixed(1)}°F'
+                    : '${weather.temperatureCelsius.toStringAsFixed(1)}°C',
+                style: const TextStyle(
+                  fontSize: 48,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildWeatherDetail(
+                  'Humidity',
+                  '${weather.humidity}%',
+                  Icons.water_drop,
+                ),
+                _buildWeatherDetail(
+                  'Wind Speed',
+                  '${weather.windSpeed} km/h',
+                  Icons.air,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeatherDetail(
+    String label,
+    String value,
+    IconData icon,
+  ) {
     return Column(
       children: [
         Icon(icon, color: Colors.blue, size: 32),
         const SizedBox(height: 4),
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: Colors.grey),
+        ),
         Text(
           value,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ],
     );
   }
 }
 
+/// Data Model with robust error handling
 class WeatherData {
   final String city;
   final double temperatureCelsius;
@@ -238,15 +331,39 @@ class WeatherData {
     required this.icon,
   });
 
-  
   factory WeatherData.fromJson(Map<String, dynamic>? json) {
-    return WeatherData(
-      city: json!['city'],
-      temperatureCelsius: json['temperature'].toDouble(),
-      description: json['description'],
-      humidity: json['humidity'], 
-      windSpeed: json['windSpeed'].toDouble(), 
-      icon: json['icon'], 
-    );
+    if (json == null) {
+      throw const FormatException('Invalid JSON: null');
+    }
+
+    try {
+      // Check for missing required fields
+      final requiredKeys = [
+        'city',
+        'temperature',
+        'description',
+        'humidity',
+        'windSpeed',
+        'icon',
+      ];
+
+      for (final key in requiredKeys) {
+        if (!json.containsKey(key)) {
+          throw FormatException('Missing required key: $key');
+        }
+      }
+
+      // Parse and return data
+      return WeatherData(
+        city: json['city'] as String,
+        temperatureCelsius: (json['temperature'] as num).toDouble(),
+        description: json['description'] as String,
+        humidity: json['humidity'] as int,
+        windSpeed: (json['windSpeed'] as num).toDouble(),
+        icon: json['icon'] as String,
+      );
+    } catch (e) {
+      throw FormatException('Failed to parse WeatherData: $e');
+    }
   }
 }

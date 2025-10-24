@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_testing_lab/cart_manager_model.dart';
 import 'package:flutter_testing_lab/widgets/shopping_cart.dart';
 import 'package:flutter_testing_lab/widgets/user_registration_form.dart';
 import 'package:flutter_testing_lab/widgets/weather_display.dart';
@@ -10,7 +11,8 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   int _currentIndex = 0;
 
@@ -22,7 +24,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
 
   final List<Widget> _tabViews = [
     const UserRegistrationForm(),
-    const ShoppingCart(),
+    ShoppingCart(cart: CartManager()),
     const WeatherDisplay(),
   ];
 
@@ -67,10 +69,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Colors.grey.shade50,
-              Colors.grey.shade100,
-            ],
+            colors: [Colors.grey.shade50, Colors.grey.shade100],
           ),
         ),
         child: Column(
@@ -133,7 +132,11 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.info_outline, color: Colors.blue.shade700, size: 16),
+                Icon(
+                  Icons.info_outline,
+                  color: Colors.blue.shade700,
+                  size: 16,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Find and fix the bugs in each widget!',
